@@ -1,0 +1,30 @@
+{
+  "name": "grokbot-obsidian-bridge",
+  "version": "0.1.0",
+  "description": "Connect Grok Bot and compatible MCP clients to a self-hosted Obsidian vault through a governed OAuth bridge.",
+  "author": {
+    "name": "Supersocks",
+    "url": "https://github.com/iamsupersocks"
+  },
+  "homepage": "https://github.com/iamsupersocks/grokbot-obsidian-bridge#readme",
+  "repository": "https://github.com/iamsupersocks/grokbot-obsidian-bridge",
+  "license": "MIT",
+  "keywords": ["obsidian", "mcp", "grok", "oauth"],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "GrokBot ↔ Obsidian",
+    "shortDescription": "Use your self-hosted Obsidian vault from Grok Bot.",
+    "longDescription": "A governed OAuth MCP bridge from Grok Bot, Codex, or Cursor to an Obsidian vault through Optimike Obsidian MCP.",
+    "developerName": "Supersocks",
+    "category": "Productivity",
+    "capabilities": ["Interactive", "Read"],
+    "websiteURL": "https://github.com/iamsupersocks/grokbot-obsidian-bridge",
+    "defaultPrompt": [
+      "Search my Obsidian vault for this topic.",
+      "Read this note from my vault.",
+      "List recent notes in my vault."
+    ],
+    "brandColor": "#7C3AED"
+  },
+  "mcpServers": "./.mcp.json"
+}
