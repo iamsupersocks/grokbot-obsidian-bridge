@@ -21,6 +21,13 @@ class PrivacyScanTests(unittest.TestCase):
         findings = scan_text("secret=supersecretvalue\n", relpath="demo.env")
         self.assertTrue(any(item["rule"] == "assignment-secret" for item in findings))
 
+    def test_public_x_status_url_is_not_a_private_id(self) -> None:
+        findings = scan_text(
+            "https://x.com/coreyganim/status/2092559429275447742",
+            relpath="README.md",
+        )
+        self.assertFalse(any(item["rule"] == "snowflake-id" for item in findings))
+
 
 if __name__ == "__main__":
     unittest.main()

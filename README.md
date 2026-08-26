@@ -83,6 +83,28 @@ The generated `mcp.json` and `.mcp.json` contain only the public URL.
 Do not add an `Authorization` header. Grok Bot, Codex, and Cursor use
 OAuth discovery and PKCE.
 
+## Add Composio beside this bridge
+
+[Corey Ganim's Grok Bot tip](https://x.com/coreyganim/status/2092559429275447742)
+uses [Composio Connect](https://docs.composio.dev/docs/composio-connect) to go
+beyond a client's native connector catalog. Composio describes Connect as one
+hosted MCP endpoint for 1000+ apps through 7 meta-tools. It is not literally
+every MCP server, and it is not bundled with this repository.
+
+Keep the two connections separate:
+
+| Client | This repository | Optional Composio connection |
+| --- | --- | --- |
+| Grok Bot | Install the Grok plugin and connect `obsidian-bridge` | Add Composio Connect as a second MCP connector |
+| Cursor | Install the Cursor plugin or add this MCP URL | Add Composio Connect as a second MCP server |
+| Codex | Install the Codex plugin or add this MCP URL | Prefer Composio's native Codex plugin, or choose Connect MCP explicitly |
+
+The `.grok-plugin`, `.cursor-plugin`, and `.codex-plugin` manifests here install
+only the read-only Obsidian bridge. Composio traffic does not pass through the
+vault and Composio does not replace this bridge. See the
+[tutorial](docs/TUTORIAL.md#optional-add-composio-as-a-second-connector) for
+the complete setup model and safety boundaries.
+
 ## Security model
 
 - single-owner OAuth 2.1 with DCR, S256 PKCE, and rotating refresh tokens
