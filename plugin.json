@@ -1,0 +1,16 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "grokbot-obsidian-bridge",
+  "version": "0.1.0",
+  "description": "Connect Grok Bot and compatible agents to a self-hosted Obsidian vault over MCP OAuth.",
+  "license": "MIT",
+  "keywords": ["obsidian", "mcp", "grok", "oauth", "bridge"],
+  "author": {
+    "name": "Supersocks",
+    "url": "https://github.com/iamsupersocks"
+  },
+  "homepage": "https://github.com/iamsupersocks/grokbot-obsidian-bridge#readme",
+  "repository": "https://github.com/iamsupersocks/grokbot-obsidian-bridge",
+  "skills": "./skills/",
+  "mcpServers": "./mcp.json"
+}
