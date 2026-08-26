@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "grokbot-obsidian-bridge"
+version = "0.1.0"
+description = "Fail-closed OAuth reverse proxy from Grok Bot to loopback Optimike Obsidian MCP"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Supersocks" }]
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["detect-secrets>=1.5,<2"]
+
+[project.urls]
+Homepage = "https://github.com/iamsupersocks/grokbot-obsidian-bridge"
+Repository = "https://github.com/iamsupersocks/grokbot-obsidian-bridge"
+
+[project.scripts]
+obsidian-bridge = "obsidian_bridge.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["obsidian_bridge*"]

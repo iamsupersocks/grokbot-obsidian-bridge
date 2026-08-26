@@ -1,0 +1,15 @@
+{
+  "name": "grokbot-obsidian-bridge",
+  "version": "0.1.0",
+  "description": "Connect Cursor and compatible agents to a self-hosted Obsidian vault over MCP OAuth.",
+  "license": "MIT",
+  "keywords": ["obsidian", "mcp", "cursor", "oauth"],
+  "author": {
+    "name": "Supersocks",
+    "url": "https://github.com/iamsupersocks"
+  },
+  "homepage": "https://github.com/iamsupersocks/grokbot-obsidian-bridge#readme",
+  "repository": "https://github.com/iamsupersocks/grokbot-obsidian-bridge",
+  "skills": "./skills/",
+  "mcpServers": "./mcp.json"
+}
