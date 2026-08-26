@@ -204,12 +204,19 @@ def make_handler(app: BridgeApp):
             if scheme.lower() != "bearer" or not token.strip():
                 self._send_json(401, AUTH_FAIL, [("WWW-Authenticate", app.www_authenticate())])
                 return
-            if app.oauth.authenticate_access(token.strip()) is None:
+            access = app.oauth.authenticate_access(token.strip())
+            if access is None:
                 self._send_json(401, AUTH_FAIL, [("WWW-Authenticate", app.www_authenticate())])
                 return
             try:
                 body = self._read_body()
-                proxied = app.proxy.forward(self.command, path, self.headers.items(), body)
+                proxied = app.proxy.forward(
+                    self.command,
+                    path,
+                    self.headers.items(),
+                    body,
+                    client_id=str(access.get("client_id") or "mcp-client"),
+                )
             except ConfigError as exc:
                 self._send_json(403, {"error": "forbidden", "error_description": str(exc)})
                 return

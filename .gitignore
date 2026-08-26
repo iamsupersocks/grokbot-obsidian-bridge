@@ -6,5 +6,6 @@ __pycache__/
 *.log
 .DS_Store
 .pytest_cache/
+.ruff_cache/
 oauth-clients.json
 *.egg-info/

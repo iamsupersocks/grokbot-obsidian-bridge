@@ -14,9 +14,9 @@ credential, private path, or note.
 ## How it works
 
 1. Clone this repository and run the guided installer.
-2. The installer pins public Optimike Obsidian MCP `v3.0.0` and writes a
-   mode-600 local environment file. It does not start the proxy, start
-   Optimike, or touch a vault.
+2. The installer pins and builds public Optimike Obsidian MCP `v3.0.0`,
+   installs the bridge in a local venv, and writes a mode-600 environment
+   file. It does not start the proxy, start Optimike, or touch a vault.
 3. You start Optimike yourself on loopback, then start this proxy on
    loopback, then put HTTPS in front of the proxy.
 4. Grok Bot discovers OAuth, registers a client, and waits for owner
@@ -28,9 +28,10 @@ Optimike source is not vendored here. See `docs/UPSTREAM.md`.
 ## Requirements
 
 - Python 3.11+
+- Node.js 22.7.5+ and npm
 - git
 - A public HTTPS hostname that forwards to `127.0.0.1:8099`
-- A separately installed Optimike checkout pinned to tag `v3.0.0`
+- An Optimike checkout pinned by the installer to tag `v3.0.0`
   (`0a40387206a19deb6430f9b61b81fc7a07704717`)
 - A vault copy you already manage. This installer never creates, opens,
   or mutates one.
@@ -48,12 +49,25 @@ and never prints the generated owner code. Then inspect health:
 python3 scripts/doctor.py
 ```
 
-Fill the remaining local placeholders in `.env.local`. Start Optimike
-yourself with `headless-readonly`, `standard`, and `readonly`. Start the
-proxy only after that:
+Fill the remaining local vault placeholder in `.env.local`. Start Optimike
+yourself with `headless-readonly`, `standard`, `readonly`, production JWT
+authentication, and the generated internal secret:
 
 ```bash
-python3 -m obsidian_bridge serve
+set -a
+. ./.env.local
+set +a
+cd .runtime/upstream
+NODE_ENV=production MCP_TRANSPORT_TYPE=http MCP_HTTP_HOST=127.0.0.1 \
+MCP_HTTP_PORT=3010 MCP_AUTH_MODE=jwt \
+MCP_AUTH_SECRET_KEY="$OBSIDIAN_BRIDGE_UPSTREAM_JWT_SECRET" \
+node dist/index.js
+```
+
+In a second terminal, start the public OAuth proxy:
+
+```bash
+.venv/bin/python -m obsidian_bridge serve
 ```
 
 `GET /health` should return `{"status":"ok"}`. Do not expose the Python
@@ -74,8 +88,8 @@ OAuth discovery and PKCE.
 - single-owner OAuth 2.1 with DCR, S256 PKCE, and rotating refresh tokens
 - owner code is required on the approval page and is never a bearer token
 - loopback bind; TLS stays outside this process
-- inbound `Authorization`, cookies, and forwarding headers are stripped
-  before Optimike sees the request
+- the client bearer token is stripped and replaced with a short-lived,
+  separately signed internal JWT before Optimike sees the request
 - `/mcp/full` and non-readonly modes fail closed
 - secrets stay in a mode-600 local file and out of git, argv, and stdout
 

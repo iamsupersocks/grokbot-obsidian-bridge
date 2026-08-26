@@ -3,6 +3,12 @@
 from __future__ import annotations
 
 import http.client
+import base64
+import hashlib
+import hmac
+import json
+import secrets
+import time
 from dataclasses import dataclass
 from typing import Iterable, Iterator
 from urllib.parse import urlsplit
@@ -43,6 +49,30 @@ class UpstreamProxy:
         self._port = parsed.port or 80
         self._base_path = parsed.path or DEFAULT_MCP_PATH
 
+    def _internal_token(self, client_id: str) -> str:
+        secret = self._config.upstream_jwt_secret
+        if not secret:
+            raise ConfigError("upstream JWT secret is not configured")
+        now = int(time.time())
+        header = {"alg": "HS256", "typ": "JWT"}
+        payload = {
+            "cid": client_id,
+            "scope": "obsidian",
+            "sub": "bridge-owner",
+            "iss": "grokbot-obsidian-bridge",
+            "iat": now,
+            "exp": now + 60,
+            "jti": secrets.token_urlsafe(16),
+        }
+
+        def encoded(value: dict[str, object]) -> str:
+            raw = json.dumps(value, separators=(",", ":"), sort_keys=True).encode("utf-8")
+            return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+
+        signing_input = f"{encoded(header)}.{encoded(payload)}"
+        signature = hmac.new(secret.encode("utf-8"), signing_input.encode("ascii"), hashlib.sha256).digest()
+        return f"{signing_input}.{base64.urlsafe_b64encode(signature).decode('ascii').rstrip('=')}"
+
     def _upstream_path(self, request_path: str) -> str:
         path = request_path.split("?", 1)[0]
         lowered = path.lower()
@@ -65,9 +95,12 @@ class UpstreamProxy:
         path: str,
         headers: Iterable[tuple[str, str]] | dict[str, str],
         body: bytes | None,
+        *,
+        client_id: str,
     ) -> ProxiedResponse:
         target = self._upstream_path(path)
         outbound = strip_inbound(headers)
+        outbound.append(("Authorization", f"Bearer {self._internal_token(client_id)}"))
         outbound.append(("Host", f"{self._host}:{self._port}"))
         timeout = self._config.request_timeout_seconds
         conn = http.client.HTTPConnection(self._host, self._port, timeout=timeout)

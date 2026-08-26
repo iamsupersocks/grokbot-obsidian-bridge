@@ -56,6 +56,8 @@ class DoctorTests(unittest.TestCase):
             checks = {item.name: item for item in run_checks(root)}
             self.assertTrue(checks["env-mode"].ok, checks["env-mode"].detail)
             self.assertTrue(checks["owner-code"].ok)
+            self.assertTrue(checks["upstream-auth"].ok)
+            self.assertFalse(checks["vault"].ok)
             self.assertTrue(checks["runtime-defaults"].ok)
             self.assertTrue(checks["mcp.json-url"].ok)
             self.assertTrue(checks["mcp.json-headers"].ok)

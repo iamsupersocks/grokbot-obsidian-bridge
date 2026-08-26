@@ -98,12 +98,18 @@ class InstallerTests(unittest.TestCase):
                     key, value = line.split("=", 1)
                     values[key] = value
             self.assertRegex(values["OBSIDIAN_BRIDGE_SECRET"], OWNER_CODE_RE)
+            self.assertRegex(values["OBSIDIAN_BRIDGE_UPSTREAM_JWT_SECRET"], OWNER_CODE_RE)
+            self.assertNotEqual(
+                values["OBSIDIAN_BRIDGE_SECRET"],
+                values["OBSIDIAN_BRIDGE_UPSTREAM_JWT_SECRET"],
+            )
             self.assertEqual(values["OBSIDIAN_RUNTIME_MODE"], "headless-readonly")
             self.assertEqual(values["MCP_TOOL_PROFILE"], "standard")
             self.assertEqual(values["MCP_WRITE_MODE"], "readonly")
             self.assertNotRegex(result.stdout, OWNER_CODE_RE)
             self.assertNotRegex(result.stderr, OWNER_CODE_RE)
             self.assertNotIn(values["OBSIDIAN_BRIDGE_SECRET"], result.stdout)
+            self.assertNotIn(values["OBSIDIAN_BRIDGE_UPSTREAM_JWT_SECRET"], result.stdout)
             for name in ("mcp.json", ".mcp.json"):
                 data = json.loads((target / name).read_text(encoding="utf-8"))
                 server = data["mcpServers"]["obsidian-bridge"]
@@ -115,7 +121,7 @@ class InstallerTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_endpoint("https://mcp.example.com/mcp/full")
         with self.assertRaises(ValueError):
-            validate_endpoint("https://user:pass@mcp.example.com/mcp")
+            validate_endpoint("https://user:pass@mcp.example.com/mcp")  # pragma: allowlist secret
 
     def test_verify_upstream_pin_on_fake_repo(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

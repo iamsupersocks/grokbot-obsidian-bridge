@@ -62,6 +62,22 @@ class FailClosedTests(unittest.TestCase):
         )
         self.assertTrue(any("upstream pin" in item for item in cfg.validate_for_serve()))
 
+    def test_upstream_auth_is_required_and_distinct(self) -> None:
+        base = {
+            "secret": "x" * 32,
+            "secret_configured": True,
+            "public_base_url": "https://mcp.example.com",
+            "upstream_url": "http://127.0.0.1:3010/mcp",
+        }
+        missing = BridgeConfig(**base)
+        self.assertIn("upstream JWT", " ".join(missing.validate_for_serve()))
+        reused = BridgeConfig(
+            **base,
+            upstream_jwt_secret="x" * 32,
+            upstream_jwt_configured=True,
+        )
+        self.assertIn("must differ", " ".join(reused.validate_for_serve()))
+
 
 if __name__ == "__main__":
     unittest.main()

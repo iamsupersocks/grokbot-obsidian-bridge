@@ -2,7 +2,7 @@
 
 UPSTREAM_REPO = "https://github.com/optimikelabs/optimike-obsidian-mcp.git"
 UPSTREAM_TAG = "v3.0.0"
-UPSTREAM_COMMIT = "0a40387206a19deb6430f9b61b81fc7a07704717"
+UPSTREAM_COMMIT = "0a40387206a19deb6430f9b61b81fc7a07704717"  # pragma: allowlist secret
 UPSTREAM_LICENSE = "Apache-2.0"
 
 DEFAULT_RUNTIME_MODE = "headless-readonly"

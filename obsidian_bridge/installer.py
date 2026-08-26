@@ -5,7 +5,9 @@ from __future__ import annotations
 import argparse
 import os
 import secrets
+import shutil
 import stat
+import subprocess
 import sys
 from pathlib import Path
 
@@ -24,6 +26,48 @@ from .constants import (
 from .upstream import UpstreamPinError, pin_upstream
 
 ROOT = Path(__file__).resolve().parents[1]
+MIN_NODE_VERSION = (22, 7, 5)
+
+
+def node_version() -> tuple[int, int, int] | None:
+    executable = shutil.which("node")
+    if not executable:
+        return None
+    result = subprocess.run(
+        [executable, "--version"], check=False, capture_output=True, text=True
+    )
+    if result.returncode != 0:
+        return None
+    raw = result.stdout.strip().lstrip("v").split("-", 1)[0]
+    try:
+        parts = tuple(int(item) for item in raw.split(".")[:3])
+    except ValueError:
+        return None
+    return parts if len(parts) == 3 else None
+
+
+def run_checked(args: list[str], *, cwd: Path | None = None) -> None:
+    result = subprocess.run(args, cwd=cwd, check=False)
+    if result.returncode != 0:
+        raise RuntimeError(f"command failed: {args[0]}")
+
+
+def install_bridge(root: Path) -> None:
+    python = root / ".venv" / "bin" / "python"
+    run_checked([str(python), "-m", "pip", "install", "-e", str(root)])
+
+
+def build_upstream(checkout: Path) -> None:
+    version = node_version()
+    if version is None or version < MIN_NODE_VERSION:
+        raise RuntimeError("Node.js 22.7.5+ is required")
+    npm = shutil.which("npm")
+    if not npm:
+        raise RuntimeError("npm is required")
+    run_checked([npm, "ci"], cwd=checkout)
+    run_checked([npm, "run", "build"], cwd=checkout)
+    if not (checkout / "dist" / "index.js").is_file():
+        raise RuntimeError("Optimike build did not produce dist/index.js")
 
 
 def validate_endpoint(value: str) -> str:
@@ -59,6 +103,7 @@ def configure_plugin(root: Path, endpoint: str) -> None:
 
 def write_local_env(dest: Path, *, public_base: str, hostname: str) -> None:
     owner = secrets.token_hex(32)
+    upstream_jwt = secrets.token_hex(32)
     hosts = ["localhost", "127.0.0.1"]
     if hostname and hostname not in hosts:
         hosts.append(hostname)
@@ -69,10 +114,11 @@ def write_local_env(dest: Path, *, public_base: str, hostname: str) -> None:
         f"OBSIDIAN_BRIDGE_ALLOWED_HOSTS={','.join(hosts)}",
         f"OBSIDIAN_BRIDGE_BIND_HOST={DEFAULT_BIND_HOST}",
         f"OBSIDIAN_BRIDGE_UPSTREAM_URL={DEFAULT_UPSTREAM_URL}",
+        f"OBSIDIAN_BRIDGE_UPSTREAM_JWT_SECRET={upstream_jwt}",
         f"OBSIDIAN_RUNTIME_MODE={DEFAULT_RUNTIME_MODE}",
         f"MCP_TOOL_PROFILE={DEFAULT_TOOL_PROFILE}",
         f"MCP_WRITE_MODE={DEFAULT_WRITE_MODE}",
-        "OBSIDIAN_VAULT=/absolute/path/to/readonly-vault-copy",
+        "OBSIDIAN_VAULT=/absolute/path/to/readonly-vault-copy",  # pragma: allowlist secret
         f"OBSIDIAN_BRIDGE_UPSTREAM_REPO={UPSTREAM_REPO}",
         f"OBSIDIAN_BRIDGE_UPSTREAM_TAG={UPSTREAM_TAG}",
         f"OBSIDIAN_BRIDGE_UPSTREAM_COMMIT={UPSTREAM_COMMIT}",
@@ -120,7 +166,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"install: upstream pin {UPSTREAM_TAG} {UPSTREAM_COMMIT}")
 
     if args.dry_run:
-        print("dry-run: would create local venv unless --skip-venv")
+        print("dry-run: would create and install into a local venv unless --skip-venv")
         if env_file.is_file():
             print("dry-run: would keep existing local env file and chmod 600")
         else:
@@ -128,7 +174,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.skip_upstream:
             print("dry-run: would skip upstream clone")
         else:
-            print(f"dry-run: would pin {UPSTREAM_REPO} to {UPSTREAM_TAG}")
+            print(f"dry-run: would pin and build {UPSTREAM_REPO} at {UPSTREAM_TAG}")
         print("dry-run: would configure MCP URL files without headers")
         print("dry-run: would not start the proxy, Optimike, or a vault")
         return 0
@@ -137,7 +183,12 @@ def main(argv: list[str] | None = None) -> int:
         import venv
 
         venv.EnvBuilder(with_pip=True).create(root / ".venv")
-        print("install: created local venv")
+        try:
+            install_bridge(root)
+        except RuntimeError as exc:
+            print(f"install: bridge install failed ({exc})", file=sys.stderr)
+            return 2
+        print("install: created local venv and installed bridge")
 
     if env_file.is_file():
         os.chmod(env_file, 0o600)
@@ -149,10 +200,14 @@ def main(argv: list[str] | None = None) -> int:
     if not args.skip_upstream:
         try:
             pin_upstream(checkout)
+            build_upstream(checkout)
         except UpstreamPinError as exc:
             print(f"install: upstream pin failed ({exc})", file=sys.stderr)
             return 2
-        print("install: upstream pin verified")
+        except RuntimeError as exc:
+            print(f"install: upstream build failed ({exc})", file=sys.stderr)
+            return 2
+        print("install: upstream pin and build verified")
     else:
         print("install: skipped upstream clone")
 

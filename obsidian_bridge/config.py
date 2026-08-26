@@ -30,7 +30,7 @@ from .constants import (
 
 __all__ = ["BridgeConfig", "ConfigError", "load_config"]
 
-DEFAULT_SECRET_VAR = "OBSIDIAN_BRIDGE_SECRET"
+DEFAULT_SECRET_VAR = "OBSIDIAN_BRIDGE_SECRET"  # pragma: allowlist secret
 _HOST_RE = re.compile(r"^[a-z0-9]([a-z0-9.-]{0,253})$")
 _PUBLIC_BASE_RE = re.compile(r"^https://[a-z0-9]([a-z0-9.-]{0,253})(:\d{1,5})?$")
 _PATH_RE = re.compile(r"^/[A-Za-z0-9/_-]{0,127}$")
@@ -50,6 +50,8 @@ class BridgeConfig:
     bind_host: str = DEFAULT_BIND_HOST
     bind_port: int = DEFAULT_BIND_PORT
     upstream_url: str = DEFAULT_UPSTREAM_URL
+    upstream_jwt_secret: Optional[str] = None
+    upstream_jwt_configured: bool = False
     runtime_mode: str = DEFAULT_RUNTIME_MODE
     tool_profile: str = DEFAULT_TOOL_PROFILE
     write_mode: str = DEFAULT_WRITE_MODE
@@ -86,6 +88,10 @@ class BridgeConfig:
         if self.write_mode not in ALLOWED_WRITE_MODES:
             problems.append("write mode must be readonly")
         problems.extend(_upstream_problems(self.upstream_url))
+        if not self.upstream_jwt_configured or not self.upstream_jwt_secret:
+            problems.append("upstream JWT secret is missing or insecure")
+        elif self.upstream_jwt_secret == self.secret:
+            problems.append("upstream JWT secret must differ from the owner code")
         if self.upstream_tag != UPSTREAM_TAG or self.upstream_commit != UPSTREAM_COMMIT:
             problems.append("upstream pin does not match the published v3.0.0 commit")
         return problems
@@ -168,6 +174,14 @@ def load_config(
 
     raw_upstream = (env.get("OBSIDIAN_BRIDGE_UPSTREAM_URL") or cfg.upstream_url).strip()
     cfg.upstream_url = raw_upstream if not _upstream_problems(raw_upstream) else DEFAULT_UPSTREAM_URL
+
+    raw_upstream_secret = (env.get("OBSIDIAN_BRIDGE_UPSTREAM_JWT_SECRET") or "").strip()
+    if (
+        len(raw_upstream_secret) >= MIN_SECRET_LEN
+        and not _is_placeholder(raw_upstream_secret)
+    ):
+        cfg.upstream_jwt_secret = raw_upstream_secret
+        cfg.upstream_jwt_configured = True
 
     cfg.runtime_mode = (env.get("OBSIDIAN_RUNTIME_MODE") or DEFAULT_RUNTIME_MODE).strip()
     cfg.tool_profile = (env.get("MCP_TOOL_PROFILE") or DEFAULT_TOOL_PROFILE).strip()

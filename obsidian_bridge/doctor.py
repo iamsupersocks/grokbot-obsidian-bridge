@@ -20,6 +20,8 @@ from .constants import (
     UPSTREAM_TAG,
 )
 from .installer import validate_endpoint
+from .installer import MIN_NODE_VERSION, node_version
+from .upstream import UpstreamPinError, verify_upstream_pin
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -49,6 +51,22 @@ def check_python() -> Check:
     return Check("python", False, f"{version.major}.{version.minor} is below 3.11")
 
 
+def check_node() -> Check:
+    version = node_version()
+    if version is not None and version >= MIN_NODE_VERSION:
+        return Check("node", True, ".".join(str(item) for item in version) + " meets 22.7.5+")
+    return Check("node", False, "Node.js 22.7.5+ is required")
+
+
+def check_venv(root: Path) -> Check:
+    python = root / ".venv" / "bin" / "python"
+    return Check(
+        "venv",
+        python.is_file(),
+        "local bridge venv is present" if python.is_file() else "local bridge venv is missing",
+    )
+
+
 def check_env_file(root: Path) -> list[Check]:
     path = root / ".env.local"
     if not path.is_file():
@@ -70,11 +88,28 @@ def check_env_file(root: Path) -> list[Check]:
     else:
         checks.append(Check("owner-code", True, "owner code is present"))
 
+    upstream_secret = values.get("OBSIDIAN_BRIDGE_UPSTREAM_JWT_SECRET", "")
+    upstream_auth_ok = (
+        len(upstream_secret) >= MIN_SECRET_LEN
+        and upstream_secret.strip().lower() not in INSECURE_PLACEHOLDERS
+        and upstream_secret != owner
+    )
+    checks.append(
+        Check(
+            "upstream-auth",
+            upstream_auth_ok,
+            "distinct internal JWT secret is present"
+            if upstream_auth_ok
+            else "set a distinct internal JWT secret of at least 32 characters",
+        )
+    )
+
     public_base = values.get("OBSIDIAN_BRIDGE_PUBLIC_BASE_URL", "").strip().rstrip("/")
     parsed = urlsplit(public_base)
     public_ok = (
         parsed.scheme == "https"
         and bool(parsed.hostname)
+        and parsed.hostname != "mcp.example.com"
         and parsed.path in {"", "/"}
         and not parsed.username
         and not parsed.password
@@ -84,6 +119,15 @@ def check_env_file(root: Path) -> list[Check]:
             "public-base",
             public_ok,
             "public base uses https without a path" if public_ok else "public base must be an https origin",
+        )
+    )
+    vault = Path(values.get("OBSIDIAN_VAULT", "")).expanduser()
+    vault_ok = vault.is_dir()
+    checks.append(
+        Check(
+            "vault",
+            vault_ok,
+            "vault directory is present" if vault_ok else "set an existing vault directory",
         )
     )
     checks.append(
@@ -134,6 +178,24 @@ def check_not_vendored(root: Path) -> Check:
     return Check("not-vendored", True, "upstream is not vendored")
 
 
+def check_upstream_checkout(root: Path) -> list[Check]:
+    checkout = root / ".runtime" / "upstream"
+    try:
+        verify_upstream_pin(checkout)
+        pin = Check("upstream-checkout", True, "upstream checkout matches the published pin")
+    except (UpstreamPinError, OSError):
+        pin = Check("upstream-checkout", False, "pinned upstream checkout is missing or invalid")
+    built = (checkout / "dist" / "index.js").is_file()
+    return [
+        pin,
+        Check(
+            "upstream-build",
+            built,
+            "Optimike dist build is present" if built else "Optimike dist build is missing",
+        ),
+    ]
+
+
 def check_image(root: Path) -> Check:
     path = root / "assets" / "bridge-overview.png"
     if path.is_file() and path.stat().st_size > 0:
@@ -142,7 +204,8 @@ def check_image(root: Path) -> Check:
 
 
 def run_checks(root: Path) -> list[Check]:
-    checks = [check_python(), check_image(root), check_not_vendored(root)]
+    checks = [check_python(), check_node(), check_venv(root), check_image(root), check_not_vendored(root)]
+    checks.extend(check_upstream_checkout(root))
     checks.extend(check_env_file(root))
     checks.extend(_mcp_checks(root / "mcp.json", "mcp.json"))
     checks.extend(_mcp_checks(root / ".mcp.json", ".mcp.json"))

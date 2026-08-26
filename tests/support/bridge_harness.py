@@ -19,6 +19,7 @@ from obsidian_bridge.server import BridgeApp, make_handler
 from .fake_upstream import FakeUpstream
 
 OWNER = "a" * 32
+UPSTREAM_JWT_SECRET = "b" * 64
 PUBLIC_BASE = "https://mcp.example.com"
 
 
@@ -39,6 +40,8 @@ class BridgeHarness:
             bind_host="127.0.0.1",
             bind_port=0,
             upstream_url=self.upstream.url,
+            upstream_jwt_secret=UPSTREAM_JWT_SECRET,
+            upstream_jwt_configured=True,
             oauth_clients_file=str(clients),
         )
         app = BridgeApp(self.config)
@@ -78,7 +81,10 @@ class BridgeHarness:
             with opener.open(req, timeout=5) as response:
                 return response.status, {key.lower(): value for key, value in response.headers.items()}, response.read()
         except HTTPError as exc:
-            return exc.code, {key.lower(): value for key, value in exc.headers.items()}, exc.read()
+            try:
+                return exc.code, {key.lower(): value for key, value in exc.headers.items()}, exc.read()
+            finally:
+                exc.close()
 
     def json(self, method: str, path: str, **kwargs: Any) -> tuple[int, dict[str, str], Any]:
         status, headers, raw = self.request(method, path, **kwargs)

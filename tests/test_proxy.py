@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 import json
+import base64
+import hashlib
+import hmac
 import tempfile
 import unittest
 
-from support.bridge_harness import BridgeHarness
+from support.bridge_harness import BridgeHarness, UPSTREAM_JWT_SECRET
 
 
 class ProxyTests(unittest.TestCase):
@@ -71,12 +74,26 @@ class ProxyTests(unittest.TestCase):
                 "Cookie": "session=client-cookie",
                 "X-Forwarded-For": "client-forwarded",
                 "X-Real-IP": "client-forwarded",
-                "X-Owner-Secret": "should-not-travel",
+                "X-Owner-Secret": "should-not-travel",  # pragma: allowlist secret
             },
         )
         self.assertEqual(status, 200)
         seen = self.harness.upstream.requests[-1]["headers"]
-        self.assertNotIn("authorization", seen)
+        internal_auth = seen.get("authorization", "")
+        self.assertTrue(internal_auth.startswith("Bearer "))
+        self.assertNotEqual(internal_auth, self.auth["Authorization"])
+        token = internal_auth.removeprefix("Bearer ")
+        header, payload, signature = token.split(".")
+        expected = hmac.new(
+            UPSTREAM_JWT_SECRET.encode("utf-8"),
+            f"{header}.{payload}".encode("ascii"),
+            hashlib.sha256,
+        ).digest()
+        actual = base64.urlsafe_b64decode(signature + "=" * (-len(signature) % 4))
+        self.assertTrue(hmac.compare_digest(actual, expected))
+        claims = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+        self.assertEqual(claims["scope"], "obsidian")
+        self.assertEqual(claims["iss"], "grokbot-obsidian-bridge")
         self.assertNotIn("cookie", seen)
         self.assertNotIn("x-forwarded-for", seen)
         self.assertNotIn("x-real-ip", seen)

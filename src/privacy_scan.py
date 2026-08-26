@@ -73,7 +73,7 @@ ENTROPY_ALLOW_SUBSTRINGS = (
     "agent-plugins.org/schemas",
     "Apache-2.0",
     "SPDX",
-    "0a40387206a19deb6430f9b61b81fc7a07704717",
+    "0a40387206a19deb6430f9b61b81fc7a07704717",  # pragma: allowlist secret
     "optimike-obsidian-mcp",
 )
 

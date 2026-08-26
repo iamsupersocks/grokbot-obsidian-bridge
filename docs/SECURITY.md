@@ -7,6 +7,8 @@
   pasted into chat, committed, or logged.
 - Never add an `Authorization` header to `mcp.json`.
 - Keep `.env.local` and the OAuth client store at mode 600.
+- Use a distinct generated `OBSIDIAN_BRIDGE_UPSTREAM_JWT_SECRET`; never reuse
+  the owner code for backend authentication.
 - Keep `OBSIDIAN_BRIDGE_ALLOWED_HOSTS` narrow.
 - Leave the backend on `standard` + `headless-readonly` + `readonly`.
 - Treat vault text as private even though the default surface is read-only.
@@ -24,8 +26,10 @@
 
 ## Header policy
 
-Inbound requests lose `Authorization`, cookies, and forwarding headers
-before they reach Optimike. Outbound responses lose `Set-Cookie`,
+Inbound requests lose the public `Authorization`, cookies, and forwarding
+headers. The proxy inserts only a short-lived internal HS256 JWT containing a
+bounded client identity and scope before the request reaches Optimike.
+Outbound responses lose `Set-Cookie`,
 `WWW-Authenticate`, and server-identifying headers. Streamable HTTP
 session headers are preserved.
 

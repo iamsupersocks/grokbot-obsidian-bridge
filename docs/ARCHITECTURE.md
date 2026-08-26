@@ -9,6 +9,7 @@ operator TLS terminator
   ▼
 this reverse proxy
   │  owner approval, signed tokens, header stripping
+  │  distinct short-lived internal JWT
   ▼
 Optimike Obsidian MCP v3.0.0 on loopback Streamable HTTP
   │  standard + headless-readonly
@@ -33,7 +34,9 @@ tools and it does not vendor Optimike.
    authorization code, then access and refresh tokens.
 6. Authenticated `GET|POST|DELETE /mcp` is forwarded to
    `http://127.0.0.1:3010/mcp`. Client `Authorization`, cookies, and
-   forwarding headers are removed. `mcp-session-id` is preserved.
+   forwarding headers are removed. The proxy creates a short-lived internal
+   JWT signed with a separate local secret for Optimike. `mcp-session-id` is
+   preserved.
 7. `/mcp/full` and any non-standard suffix are refused.
 
 ## Fail-closed defaults
@@ -45,6 +48,7 @@ tools and it does not vendor Optimike.
 | `MCP_WRITE_MODE` | `readonly` | refuse to serve |
 | bind host | `127.0.0.1` | refuse to serve |
 | upstream | loopback `/mcp` | refuse to serve |
+| upstream authentication | distinct JWT secret | refuse to serve |
 
 ## Deliberate limits
 
