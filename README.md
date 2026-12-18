@@ -1,9 +1,33 @@
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/supersocks/dark.svg">
+  <img src=".github/supersocks/light.svg" alt="An ASCII suspension bridge with a faceted crystal" width="420">
+</picture>
+
 # GrokBot ↔ Obsidian Bridge
 
-A small, fail-closed OAuth reverse proxy that lets Grok Bot and other
-compatible MCP clients reach a self-hosted Obsidian vault. The public
-process terminates owner approval. Authenticated Streamable HTTP is
-forwarded only to a loopback Optimike Obsidian MCP backend.
+**Connect Grok Bot to your Obsidian vault with read-only access by default.**
+
+The OAuth proxy requires owner approval and forwards authenticated MCP requests only to a local Optimike Obsidian MCP backend.
+
+<p>
+  <a href="#requirements"><img src="https://img.shields.io/badge/Python-3.11%2B-316899?style=flat-square" alt="Python: 3.11+"></a>
+  <a href="#security-model"><img src="https://img.shields.io/badge/Access-OAuth-76569c?style=flat-square" alt="Access: OAuth"></a>
+  <a href="#license"><img src="https://img.shields.io/badge/License-MIT-297252?style=flat-square" alt="License: MIT"></a>
+</p>
+
+<p><strong><a href="#requirements">Check the requirements →</a></strong></p>
+
+<p>
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#one-command-after-clone">Installer</a> ·
+  <a href="#configure-the-plugin">Plugin</a> ·
+  <a href="#security-model">Security</a> ·
+  <a href="#test-and-audit">Tests</a>
+</p>
+
+</div>
 
 ![GrokBot to Obsidian bridge overview](assets/bridge-overview.png)
 
